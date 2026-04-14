@@ -1,9 +1,13 @@
 #include <WiFi.h>
 #include <PubSubClient.h>
+#include <ArduinoJson.h>
 
 #include "DHT.h"
 #define DHTPIN 26
 #define DHTTYPE DHT11
+
+#define RELAY1_PIN 32
+#define RELAY2_PIN 33
 
 const char* ssid = "BPSQUARE";
 const char* password = "WhoAreYou?";
@@ -17,13 +21,29 @@ PubSubClient client(espClient);
 DHT dht(DHTPIN, DHTTYPE);
 
 void callback(char* topic, byte* payload, unsigned int length) {
-  Serial.print("Message arrived [");
-  Serial.print(topic);
-  Serial.print("] ");
-  for (int i=0;i<length;i++) {
-    Serial.print((char)payload[i]);
+  char data[50];
+  strncpy(data, (char*)payload, length);
+  data[length] = '\0';
+  JsonDocument doc;
+  DeserializationError error = deserializeJson(doc, data);
+
+  if (error) {
+    Serial.print(F("deserializeJson() failed: "));
+    Serial.println(error.f_str());
+    return;
   }
-  Serial.println();
+
+  const char* method = doc["method"];
+  Serial.println(method);
+  if (strcmp(method, "turnOn1") == 0) {
+    digitalWrite(RELAY1_PIN, HIGH);
+  } else if (strcmp(method, "turnOff1") == 0) {
+    digitalWrite(RELAY1_PIN, LOW);
+  } else if (strcmp(method, "turnOn2") == 0) {
+    digitalWrite(RELAY2_PIN, HIGH);
+  } else if (strcmp(method, "turnOff2") == 0) {
+    digitalWrite(RELAY2_PIN, LOW);
+  }
 }
 
 
@@ -32,7 +52,8 @@ void setup() {
   Serial.begin(115200);
   dht.begin();
   WiFi.begin(ssid, password);
-
+  pinMode(RELAY1_PIN, OUTPUT);
+  pinMode(RELAY2_PIN, OUTPUT);
   while (WiFi.status() != WL_CONNECTED) {
     delay(500);
     Serial.print(".");
