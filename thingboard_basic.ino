@@ -15,15 +15,22 @@ const char* password = "WhoAreYou?";
 
 const char* mqtt_server = "mqtt.thingsboard.cloud";
 
+bool relay1State = 1;
+
 WiFiClient espClient;
 PubSubClient client(espClient);
 
 DHT dht(DHTPIN, DHTTYPE);
 
 void callback(char* topic, byte* payload, unsigned int length) {
+  Serial.println(topic);
+  char* requestId = strrchr(topic, '/');
+  requestId++;
+  // Serial.println(requestId);
   char data[50];
   strncpy(data, (char*)payload, length);
   data[length] = '\0';
+  // Serial.println(data);
   JsonDocument doc;
   DeserializationError error = deserializeJson(doc, data);
 
@@ -34,15 +41,16 @@ void callback(char* topic, byte* payload, unsigned int length) {
   }
 
   const char* method = doc["method"];
-  Serial.println(method);
-  if (strcmp(method, "turnOn1") == 0) {
-    digitalWrite(RELAY1_PIN, HIGH);
-  } else if (strcmp(method, "turnOff1") == 0) {
-    digitalWrite(RELAY1_PIN, LOW);
-  } else if (strcmp(method, "turnOn2") == 0) {
-    digitalWrite(RELAY2_PIN, HIGH);
-  } else if (strcmp(method, "turnOff2") == 0) {
-    digitalWrite(RELAY2_PIN, LOW);
+  // Serial.println(method);
+  if (strcmp(method, "getState") == 0) {
+    char responseTopic[50];
+    sprintf(responseTopic, "v1/devices/me/rpc/response/%s", requestId);
+    Serial.println(responseTopic);
+    if (relay1State == 1) {
+      client.publish(responseTopic, "true");
+    } else {
+      client.publish(responseTopic, "false");
+    }
   }
 }
 
@@ -81,6 +89,7 @@ void loop() {
 
   // client.publish("v1/devices/me/telemetry", data);
   client.loop();
+  digitalWrite(RELAY1_PIN, relay1State);
   // Serial.println(data);
   // delay(10000);
 }
